@@ -99,7 +99,7 @@
   </div>
 </header>
 
-<!-- ==================== LANDING ==============--====== -->
+<!-- ==================== LANDING ==================== -->
 <div id="viewHome">
 <main>
   <section class="hero">
@@ -149,7 +149,7 @@
       <div class="steps">
         <div class="step"><span class="si"><svg class="i"><use href="#i-db"/></svg></span><h3>Collect data</h3><p>Add gestures (hand signs, faces or objects), hold Record for 50–150 pictures each, and set the robot's default PWM speed.</p></div>
         <div class="step"><span class="si"><svg class="i"><use href="#i-brain"/></svg></span><h3>Train &amp; deploy</h3><p>KNN, Neural Network, SVM and Random Forest learn from the same pictures. Try each one on the camera, then deploy the best.</p></div>
-        <div class="step"><span class="si"><svg class="i"><use href="#i-code"/></svg></span><h3>Code &amp; test</h3><p>Snap blocks together: “when ☝️ is seen → move forward”, loops, functions, LCD and OLED messages. Upload over Bluetooth and test.</p></div>
+        <div class="step"><span class="si"><svg class="i"><use href="#i-code"/></svg></span><h3>Code &amp; test</h3><p>Snap blocks together: “when ☝️ is seen → move forward”, loops, functions and the robot light. Upload over Bluetooth and test.</p></div>
         <div class="step"><span class="si"><svg class="i"><use href="#i-gauge"/></svg></span><h3>Drive live</h3><p>Race the maze with a live speedometer. Anything the robot was not taught keeps it still.</p></div>
       </div>
     </div>
@@ -178,8 +178,8 @@
         <div class="kit__grid">
           <div class="kitem"><span class="ki"><svg class="i"><use href="#i-chip"/></svg></span><b>ESP32</b><small>the robot's brain · Bluetooth</small></div>
           <div class="kitem"><span class="ki"><svg class="i"><use href="#i-motor"/></svg></span><b>2 DC motors + L298N</b><small>wheels with PWM speed control</small></div>
-          <div class="kitem"><span class="ki"><svg class="i"><use href="#i-screen"/></svg></span><b>20×4 I2C LCD</b><small>show messages and status</small></div>
-          <div class="kitem"><span class="ki"><svg class="i"><use href="#i-face"/></svg></span><b>0.96" OLED</b><small>robot eyes and big text</small></div>
+          <div class="kitem"><span class="ki"><svg class="i"><use href="#i-bulb"/></svg></span><b>Blue status light</b><small>blinks = waiting · on = connected</small></div>
+          <div class="kitem"><span class="ki"><svg class="i"><use href="#i-cam"/></svg></span><b>Laptop camera</b><small>the robot's eyes, via the AI</small></div>
           <div class="kitem"><span class="ki"><svg class="i"><use href="#i-power"/></svg></span><b>Battery pack</b><small>with switch</small></div>
           <div class="kitem"><span class="ki"><svg class="i"><use href="#i-maze"/></svg></span><b>Chassis + wires</b><small>ready for the expo maze</small></div>
         </div>
@@ -187,10 +187,9 @@
       <details class="panel more wiring">
         <summary><svg class="i"><use href="#i-chip"/></svg>Wiring for mentors<svg class="i car"><use href="#i-chev"/></svg></summary>
         <div class="wtable">
-          <div><b>L298N ENA</b><span>GPIO 14</span></div><div><b>IN1 / IN2</b><span>GPIO 27 / 26</span></div>
-          <div><b>L298N ENB</b><span>GPIO 32</span></div><div><b>IN3 / IN4</b><span>GPIO 25 / 33</span></div>
-          <div><b>LCD + OLED SDA</b><span>GPIO 21</span></div><div><b>LCD + OLED SCL</b><span>GPIO 22</span></div>
-          <div><b>LCD address</b><span>0x27 or 0x3F (auto)</span></div><div><b>OLED address</b><span>0x3C (auto)</span></div>
+          <div><b>L298N ENA</b><span>GPIO 13</span></div><div><b>IN1 / IN2</b><span>GPIO 12 / 14</span></div>
+          <div><b>L298N ENB</b><span>GPIO 27</span></div><div><b>IN3 / IN4</b><span>GPIO 26 / 25</span></div>
+          <div><b>Status light</b><span>GPIO 2 (built in)</span></div><div><b>GND</b><span>L298N GND to ESP32 GND</span></div>
         </div>
       </details>
     </div>
@@ -1825,15 +1824,22 @@ function withIcon(def, k){
 const BLOCK_ICONS = {cq_start:'play', cq_when_g:'hand', cq_when_none:'eyeoff', cq_move:'up', cq_go:'go', cq_stop:'stop', cq_speed:'gauge', cq_follow:'follow',
   cq_wait:'clock', cq_repeat:'repeat', cq_forever:'forever', cq_if:'branch', cq_ifelse:'branch', cq_until:'until', cq_wait_g:'hourglass', cq_halt:'halt',
   cq_lcd:'lcd', cq_lcd_clear:'erase', cq_show_g:'lcd', cq_oled:'oled', cq_face:'face', cq_oled_clear:'erase', cq_led:'bulb', cq_vset:'hash', cq_vadd:'plus', cq_def:'puzzle', cq_call:'puzzle'};
-const CATS = [['Events', 'ev', 'play'], ['Gestures', 'ge', 'hand'], ['Motion', 'mo', 'up'], ['Control', 'ct', 'repeat'], ['Display', 'di', 'lcd'], ['Light', 'li', 'bulb'], ['My blocks', 'fn', 'puzzle']];
+const CATS = [['Events', 'ev', 'play'], ['Gestures', 'ge', 'hand'], ['Motion', 'mo', 'up'], ['Control', 'ct', 'repeat'], ['Light', 'li', 'bulb'], ['My blocks', 'fn', 'puzzle']];
 
 /* the program that appears the first time */
-/* recommended program: the robot follows your gestures, the screens show what it sees */
+/* recommended program: the robot follows your gestures, the blue light shows when a gesture is seen */
 const DEFAULT_PROGRAM = {blocks:{languageVersion:0, blocks:[
-  {type:'cq_start', x:30, y:30, next:{block:{type:'cq_lcd', fields:{ROW:'0', TXT:'COGNOQUEST ROBOT'}, next:{block:{type:'cq_lcd', fields:{ROW:'1', TXT:'AI: {m}'}, next:{block:{type:'cq_lcd', fields:{ROW:'2', TXT:'Speed: {s}'}, next:{block:{type:'cq_face', fields:{K:'0'}, next:{block:{type:'cq_follow'}}}}}}}}}}},
-  {type:'cq_when_g', x:30, y:330, fields:{G:'__any'}, next:{block:{type:'cq_show_g', fields:{T:'lcd'}, next:{block:{type:'cq_lcd', fields:{ROW:'2', TXT:'Speed: {s}'}, next:{block:{type:'cq_face', fields:{K:'0'}, next:{block:{type:'cq_led', fields:{ON:'1'}}}}}}}}}},
-  {type:'cq_when_none', x:30, y:560, next:{block:{type:'cq_lcd', fields:{ROW:'3', TXT:'Show a gesture'}, next:{block:{type:'cq_face', fields:{K:'4'}, next:{block:{type:'cq_led', fields:{ON:'0'}}}}}}}}
+  {type:'cq_start', x:30, y:30, next:{block:{type:'cq_follow'}}},
+  {type:'cq_when_g', x:30, y:170, fields:{G:'__any'}, next:{block:{type:'cq_led', fields:{ON:'1'}}}},
+  {type:'cq_when_none', x:30, y:310, next:{block:{type:'cq_led', fields:{ON:'0'}}}}
 ]}};
+/* this robot has no display: blocks for screens are taken out of saved programs */
+const DISPLAY_BLOCKS = ['cq_lcd', 'cq_lcd_clear', 'cq_show_g', 'cq_oled', 'cq_face', 'cq_oled_clear', 'cq_vset', 'cq_vadd'];
+function stripDisplayBlocks(ws){
+  const old = ws.getAllBlocks(false).filter(b => DISPLAY_BLOCKS.includes(b.type));
+  old.forEach(b => { try { b.dispose(true); } catch {} });
+  return old.length;
+}
 
 const Code = {
   ws:null, loading:null, cache:null, saveT:0,
@@ -1858,6 +1864,8 @@ const Code = {
     });
     try { Blockly.serialization.workspaces.load(LS.get('blocks', null) || DEFAULT_PROGRAM, this.ws); }
     catch (e) { console.warn(e); this.ws.clear(); Blockly.serialization.workspaces.load(DEFAULT_PROGRAM, this.ws); }
+    const removed = stripDisplayBlocks(this.ws);
+    if (removed){ LS.set('blocks', Blockly.serialization.workspaces.save(this.ws)); toast(`${removed} display block${removed > 1 ? 's were' : ' was'} removed (this robot has no screen)`, 'warn'); }
     this.ws.addChangeListener(e => { if (e.isUiEvent) return; this.cache = null; clearTimeout(this.saveT); this.saveT = setTimeout(() => this.save(), 250); });
     new ResizeObserver(() => Blockly.svgResize(this.ws)).observe($('#blockly'));
     $('#wsMsg').hidden = true;
@@ -1909,7 +1917,7 @@ function defineBlocks(){
   const S_ = {previousStatement:null, nextStatement:null};
   const G = {type:'field_gesture', name:'G'}, DIR = {type:'field_dropdown', name:'DIR', options:DIR_OPTS};
   const num = (name, value, min, max, precision) => ({type:'field_number', name, value, min, max, precision});
-  const txtTip = 'Tip: {g} shows the seen gesture, {s} the speed, {n} the count.';
+  const txtTip = '';
   Blockly.defineBlocksWithJsonArray([].concat([
     // events
     {type:'cq_start', message0:'when program starts', nextStatement:null, style:'ev_hat', tooltip:'Runs when you press Run.'},
@@ -1955,8 +1963,7 @@ function toolbox(){
   const contents = {ev:[B('cq_start'), B('cq_when_g'), B('cq_when_none')], ge:gBlocks,
     mo:[B('cq_move'), B('cq_go'), B('cq_stop'), B('cq_speed'), B('cq_follow')],
     ct:[B('cq_wait'), B('cq_repeat'), B('cq_forever'), B('cq_if'), B('cq_ifelse'), B('cq_until'), B('cq_wait_g'), B('cq_halt')],
-    di:[B('cq_lcd'), B('cq_show_g'), B('cq_lcd_clear'), B('cq_oled'), B('cq_face'), B('cq_oled_clear')],
-    li:[B('cq_led'), B('cq_vset'), B('cq_vadd')], fn:[B('cq_def'), B('cq_call')]};
+    li:[B('cq_led')], fn:[B('cq_def'), B('cq_call')]};
   const name = (CATS.find(c => c[1] === Code.cat) || CATS[0])[0];
   return {kind:'flyoutToolbox', contents:[{kind:'label', text:name}, ...contents[Code.cat]]};
 }
@@ -2030,16 +2037,16 @@ function compileProgram(ws, name){
   code.forEach(([o, a, b, c], i) => lines.push(`PI,${i},${o},${a},${b},${c}`));
   lines.push(`PE,${lines.length}`);
   const text = lines.join('\n') + '\n';
-  return {ok:true, text, hash:hashStr(text + gl.map(c => c.id).join(',')), n:code.length, gmap, name, loose, missingG, threads:th.length};
+  return {ok:true, text, hash:hashStr(text), n:code.length, gmap, name, loose, missingG, threads:th.length};
 }
 
 /* ---------- Code page status ---------- */
 function renderRobot(){
   const i = Robot.info, el = $('#rbChips');
   if (el) el.innerHTML = !BLE.connected
-    ? '<span class="hint">Switch the robot on. Its screens say “Waiting for app”. Then connect.</span>'
+    ? '<span class="hint">Switch the robot on. Its blue light blinks while it waits. Then connect.</span>'
     : !i ? '<span class="hint"><i class="spin dark"></i> Talking to the robot…</span>'
-    : [[i.lcd, 'LCD 20×4'], [i.oled, 'OLED'], [i.has, i.has ? 'Program: ' + esc(i.name || 'saved') : 'No program yet']].map(([ok, t]) => `<span class="rchip ${ok ? 'ok' : ''}"><svg class="i"><use href="#${ok ? 'i-check' : 'i-x'}"/></svg>${t}</span>`).join('') + `<span class="rchip">FW ${esc(i.fw || '?')}</span>`;
+    : [[i.has, i.has ? 'Program: ' + esc(i.name || 'saved') : 'No program yet']].map(([ok, t]) => `<span class="rchip ${ok ? 'ok' : ''}"><svg class="i"><use href="#${ok ? 'i-check' : 'i-x'}"/></svg>${t}</span>`).join('') + `<span class="rchip">FW ${esc(i.fw || '?')}</span>`;
   renderProgCard();
 }
 function renderProgCard(){
@@ -2250,7 +2257,7 @@ $('#upBtn').onclick = () => Robot.upload();
 $('#cats').addEventListener('click', e => { const b = e.target.closest('[data-cat]'); if (b) Code.pick(b.dataset.cat); });
 $('#exBtn').onclick = async () => {
   if (!Code.ws) return;
-  if (!(await confirmBox('Load the example program?', 'Your blocks will be replaced by the recommended program: the robot follows your gestures and the LCD and OLED show what it sees.', 'Load example'))) return;
+  if (!(await confirmBox('Load the example program?', 'Your blocks will be replaced by the recommended program: the robot follows your gestures and its blue light shows when it sees one.', 'Load example'))) return;
   Code.ws.clear(); Blockly.serialization.workspaces.load(DEFAULT_PROGRAM, Code.ws); Code.save(); toast('Example program loaded', 'ok');
 };
 $('#runBtn').onclick = $('#wsRun').onclick = () => Robot.toggle();
