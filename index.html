@@ -1851,7 +1851,7 @@ const gestureScript = c => ({type:'cq_when_g', fields:{G:c.id}, next:{block:acti
 const safetyScript = () => ({type:'cq_when_none', next:{block:{type:'cq_stop'}}});
 /* example 2: one script per gesture (start + safety stop + a script for every gesture) */
 function perGestureProgram(){
-  const gs = Model.classes.filter(c => !c.bg);
+  const gs = Model.classes.filter(c => !c.bg && c.action !== 'speed');      // speed: teams build it and type the value
   const blocks = [
     {type:'cq_start', x:30, y:30, next:{block:{type:'cq_speed', fields:{PCT:S.defSpeed}, next:{block:{type:'cq_stop'}}}}},
     {...safetyScript(), x:420, y:30}
@@ -1995,12 +1995,15 @@ function defineBlocks(){
 function toolbox(){
   const B = (type, fields) => fields ? {kind:'block', type, fields} : {kind:'block', type};
   const gs = Model.classes.filter(c => !c.bg);
+  const moves = gs.filter(c => c.action !== 'speed'), speeds = gs.filter(c => c.action === 'speed');
   const missing = [['forward', 'Forward'], ['backward', 'Reverse'], ['left', 'Left'], ['right', 'Right'], ['stop', 'Stop'], ['speed', 'a Speed gesture']]
     .filter(([a]) => !gs.some(c => c.action === a)).map(x => x[1]);
   const gBlocks = gs.length
     ? [{kind:'label', text:'Ready-made scripts · drag the ones you want'},
        {kind:'block', ...safetyScript()},
-       ...gs.map(c => ({kind:'block', ...gestureScript(c)})),
+       ...moves.map(c => ({kind:'block', ...gestureScript(c)})),
+       ...(speeds.length ? [{kind:'label', text:'Speed: snap "set speed to" under the gesture and type the %'},
+         ...speeds.flatMap(c => [B('cq_when_g', {G:c.id}), {kind:'block', type:'cq_speed', fields:{PCT:0}}])] : []),
        {kind:'label', text:'Single blocks for each gesture'},
        ...gs.flatMap(c => [{kind:'label', text:'● ' + c.name}, B('cq_when_g', {G:c.id}), B('cq_if', {G:c.id}), B('cq_wait_g', {G:c.id})]),
        ...(missing.length ? [{kind:'label', text:'Want more? Add ' + missing.join(', ') + ' in Collect'}] : [])]

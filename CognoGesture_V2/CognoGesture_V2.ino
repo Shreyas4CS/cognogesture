@@ -50,7 +50,7 @@ const int LED_PIN = 2;
 const bool INVERT_LEFT = false, INVERT_RIGHT = false, SWAP_SIDES = false;   // fix a motor that spins the wrong way
 const uint32_t SIGNAL_TIMEOUT_MS = 1500;        // no message from the app for this long -> program stops (safety)
 const bool MOTOR_TEST_ON_BOOT = false;          // true: wheels turn forward 0.5 s at power on (wiring test)
-const char* FW_VERSION = "2.2";
+const char* FW_VERSION = "2.4";
 
 /* ---------- Bluetooth (Nordic UART service, same as the app) ---------- */
 #define SVC_UUID "6e400001-b5a3-f393-e0a9-e50e24dcca9e"
