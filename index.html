@@ -1841,6 +1841,36 @@ const DEFAULT_PROGRAM = {blocks:{languageVersion:0, blocks:[
   {type:'cq_when_g', x:30, y:170, fields:{G:'__any'}, next:{block:{type:'cq_led', fields:{ON:'1'}}}},
   {type:'cq_when_none', x:30, y:310, next:{block:{type:'cq_led', fields:{ON:'0'}}}}
 ]}};
+/* ready-made scripts: one per gesture, built from what the team set for it in Collect */
+function actionBlock(c){
+  if (c.action === 'speed') return {type:'cq_speed', fields:{PCT:c.speed || 40}, next:{block:{type:'cq_stop'}}};
+  if (c.action === 'stop') return {type:'cq_stop'};
+  return {type:'cq_go', fields:{DIR:DIRS.includes(c.action) ? c.action : 'forward'}};
+}
+const gestureScript = c => ({type:'cq_when_g', fields:{G:c.id}, next:{block:actionBlock(c)}});
+const safetyScript = () => ({type:'cq_when_none', next:{block:{type:'cq_stop'}}});
+/* example 2: one script per gesture (start + safety stop + a script for every gesture) */
+function perGestureProgram(){
+  const gs = Model.classes.filter(c => !c.bg);
+  const blocks = [
+    {type:'cq_start', x:30, y:30, next:{block:{type:'cq_speed', fields:{PCT:S.defSpeed}, next:{block:{type:'cq_stop'}}}}},
+    {...safetyScript(), x:420, y:30}
+  ];
+  gs.forEach((c, i) => blocks.push({...gestureScript(c), x:30 + (i % 3)*390, y:250 + Math.floor(i/3)*200}));
+  return {blocks:{languageVersion:0, blocks}};
+}
+/* a small dialog with several choices (reuses the confirm dialog) */
+function choiceBox(title, text, opts){
+  return new Promise(res => {
+    const m = $('#confirmModal'), acts = m.querySelector('.modal__acts'), keep = acts.innerHTML, scrim = m.querySelector('.modal__scrim');
+    $('#cfT').textContent = title; $('#cfP').textContent = text;
+    acts.innerHTML = '<button class="btn" data-v="">Cancel</button>' + opts.map(o => `<button class="btn ${o.brand ? 'btn--brand' : ''}" data-v="${o.v}">${esc(o.label)}</button>`).join('');
+    m.hidden = false;
+    const done = v => { m.hidden = true; acts.innerHTML = keep; scrim.onclick = null; res(v); };
+    acts.querySelectorAll('button').forEach(b => b.onclick = () => done(b.dataset.v || null));
+    scrim.onclick = () => done(null);
+  });
+}
 /* this robot has no display: blocks for screens are taken out of saved programs */
 const DISPLAY_BLOCKS = ['cq_lcd', 'cq_lcd_clear', 'cq_show_g', 'cq_oled', 'cq_face', 'cq_oled_clear', 'cq_vset', 'cq_vadd'];
 function stripDisplayBlocks(ws){
@@ -1965,10 +1995,17 @@ function defineBlocks(){
 function toolbox(){
   const B = (type, fields) => fields ? {kind:'block', type, fields} : {kind:'block', type};
   const gs = Model.classes.filter(c => !c.bg);
+  const missing = [['forward', 'Forward'], ['backward', 'Reverse'], ['left', 'Left'], ['right', 'Right'], ['stop', 'Stop'], ['speed', 'a Speed gesture']]
+    .filter(([a]) => !gs.some(c => c.action === a)).map(x => x[1]);
   const gBlocks = gs.length
-    ? gs.flatMap(c => [{kind:'label', text:'● ' + c.name}, B('cq_when_g', {G:c.id}), B('cq_if', {G:c.id}), B('cq_wait_g', {G:c.id})])
-    : [{kind:'label', text:'Add and train gestures in Collect first'}];
-  const contents = {ev:[B('cq_start'), B('cq_when_g'), B('cq_when_none')], ge:gBlocks,
+    ? [{kind:'label', text:'Ready-made scripts · drag the ones you want'},
+       {kind:'block', ...safetyScript()},
+       ...gs.map(c => ({kind:'block', ...gestureScript(c)})),
+       {kind:'label', text:'Single blocks for each gesture'},
+       ...gs.flatMap(c => [{kind:'label', text:'● ' + c.name}, B('cq_when_g', {G:c.id}), B('cq_if', {G:c.id}), B('cq_wait_g', {G:c.id})]),
+       ...(missing.length ? [{kind:'label', text:'Want more? Add ' + missing.join(', ') + ' in Collect'}] : [])]
+    : [{kind:'label', text:'Add gestures in Collect first (Forward, Left, Right, Reverse, Stop, Speed…)'}, {kind:'block', ...safetyScript()}];
+  const contents = {ev:[B('cq_start'), B('cq_when_g'), B('cq_when_none'), {kind:'label', text:'Safety stop (recommended)'}, {kind:'block', ...safetyScript()}], ge:gBlocks,
     mo:[B('cq_move'), B('cq_go'), B('cq_stop'), B('cq_speed'), B('cq_follow')],
     ct:[B('cq_wait'), B('cq_repeat'), B('cq_forever'), B('cq_if'), B('cq_ifelse'), B('cq_until'), B('cq_wait_g'), B('cq_halt')],
     li:[B('cq_led')], fn:[B('cq_def'), B('cq_call')]};
@@ -2266,8 +2303,12 @@ $('#upBtn').onclick = () => Robot.upload();
 $('#cats').addEventListener('click', e => { const b = e.target.closest('[data-cat]'); if (b) Code.pick(b.dataset.cat); });
 $('#exBtn').onclick = async () => {
   if (!Code.ws) return;
-  if (!(await confirmBox('Load the example program?', 'Your blocks will be replaced by the recommended program: the robot follows your gestures and its blue light shows when it sees one.', 'Load example'))) return;
-  Code.ws.clear(); Blockly.serialization.workspaces.load(DEFAULT_PROGRAM, Code.ws); Code.save(); toast('Example program loaded', 'ok');
+  const v = await choiceBox('Load an example program?', 'Your blocks will be replaced. "One script per gesture" builds a script for each of your gestures plus a safety stop, so you can see and change what every gesture does. "Drive by gestures" is the shortest program: each gesture does the move you chose for it in Collect.',
+    [{label:'Drive by gestures', v:'follow'}, {label:'One script per gesture', v:'per', brand:true}]);
+  if (!v) return;
+  if (v === 'per' && !Model.classes.some(c => !c.bg)){ toast('Add your gestures in Collect first', 'warn'); return; }
+  Code.ws.clear(); Blockly.serialization.workspaces.load(v === 'per' ? perGestureProgram() : DEFAULT_PROGRAM, Code.ws); Code.save();
+  toast(v === 'per' ? 'One script per gesture loaded. Change any block you like.' : 'Example program loaded', 'ok');
 };
 $('#runBtn').onclick = $('#wsRun').onclick = () => Robot.toggle();
 /* wiring check: hold a button, the wheels turn (keeps sending while held) */
