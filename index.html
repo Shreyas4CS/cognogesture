@@ -2030,7 +2030,7 @@ function compileProgram(ws, name){
   code.forEach(([o, a, b, c], i) => lines.push(`PI,${i},${o},${a},${b},${c}`));
   lines.push(`PE,${lines.length}`);
   const text = lines.join('\n') + '\n';
-  return {ok:true, text, hash:hashStr(text), n:code.length, gmap, name, loose, missingG, threads:th.length};
+  return {ok:true, text, hash:hashStr(text + gl.map(c => c.id).join(',')), n:code.length, gmap, name, loose, missingG, threads:th.length};
 }
 
 /* ---------- Code page status ---------- */
