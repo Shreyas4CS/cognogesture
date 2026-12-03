@@ -1361,12 +1361,16 @@ const robotPage = m => m === 'code' || m === 'live';
    ROBOT  ·  what the ESP32 tells us + run / stop / upload
    ===================================================================== */
 const Robot = {
-  info:null, running:false, l:0, r:0, speed:S.defSpeed, gmap:LS.get('gmap', {}), upHash:LS.get('upHash', ''), waiters:[], uploadingNow:false,
+  info:null, running:false, got:null, l:0, r:0, speed:S.defSpeed, gmap:LS.get('gmap', {}), upHash:LS.get('upHash', ''), waiters:[], uploadingNow:false,
   onLine(t){
     const f = t.split(',');
     if (f[0] === 'I'){ this.info = {fw:f[1], has:f[2] === '1', lcd:f[3] === '1', oled:f[4] === '1', n:+f[5] || 0, name:f.slice(6).join(',')}; renderRobot(); }
     else if (f[0] === 'M'){ this.l = +f[1] || 0; this.r = +f[2] || 0; const sp = +f[3] || 0; if (sp !== this.speed && this.running) flashSpeed(sp); this.speed = sp; this.setRun(f[4] === '1'); renderTele(); }
     else if (f[0] === 'RUN') this.setRun(f[1] === '1');
+    else if (f[0] === 'GS'){                              // the robot confirms the gesture it received
+      const g = +f[1] || 0, id = Object.keys(this.gmap).find(k => this.gmap[k] === g);
+      this.got = g; logEvent(`Robot received: ${g ? (Model.byId(id)?.name || 'gesture #' + g) : 'nothing'}`); renderLive();
+    }
     else if (f[0] === 'ER') toast('Robot: ' + f.slice(1).join(','), 'bad');
     this.waiters = this.waiters.filter(w => !w(t));
   },
@@ -1573,7 +1577,11 @@ function renderLive(){
   const cur = Engine.cur, r = Engine.res;
   $('#lnSw').style.background = cur ? cur.color : '#CBD5E1';
   $('#lnName').textContent = cur ? cur.name : 'Nothing seen';
-  $('#lnWhy').textContent = cur ? (Robot.running ? `Robot gets gesture #${Robot.gnum(cur) || '?'}` : 'Press Run program to send it') : (r?.why || (Cam.stream ? 'Show a trained gesture' : 'Camera is off'));
+  const gn = cur ? Robot.gnum(cur) : 0;
+  $('#lnWhy').textContent = cur ? (!Robot.running ? 'Press Run program to send it'
+      : !gn ? 'Not in the program on the robot: open Code and Upload again'
+      : Robot.got === gn ? `Robot received it (gesture #${gn})` : `Sent gesture #${gn} · waiting for the robot to confirm`)
+    : (r?.why || (Cam.stream ? 'Show a trained gesture' : 'Camera is off'));
   const pct = cur ? Math.round((r?.c === cur ? r.conf : .6)*100) : 0;
   $('#lnPct').textContent = pct;
   const cf = $('#lnConf'); cf.style.width = pct + '%'; cf.style.background = cur ? cur.color : 'var(--err)';
@@ -2072,6 +2080,7 @@ function renderRun(){
     else if (Robot.synced()){ t = run ? 'Running on the robot' : 'On the robot ✓'; cls = 'ok'; }
     else { t = 'Changes not uploaded yet'; cls = 'warn'; }
     if (p?.ok && p.loose) t += ` · ${p.loose} loose block${p.loose > 1 ? 's' : ''} ignored`;
+    if (p?.ok && p.missingG){ t = '⚠ A block uses a deleted gesture: pick the gesture again in that block'; cls = 'bad'; }
     st.textContent = t; st.title = t; st.className = 'tag ' + cls;
   }
   const ub = $('#upBtn'); if (ub) ub.disabled = up || !BLE.connected || !p?.ok;

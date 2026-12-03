@@ -50,7 +50,7 @@ const int LED_PIN = 2;
 const bool INVERT_LEFT = false, INVERT_RIGHT = false, SWAP_SIDES = false;   // fix a motor that spins the wrong way
 const uint32_t SIGNAL_TIMEOUT_MS = 1500;        // no message from the app for this long -> program stops (safety)
 const bool MOTOR_TEST_ON_BOOT = false;          // true: wheels turn forward 0.5 s at power on (wiring test)
-const char* FW_VERSION = "2.1";
+const char* FW_VERSION = "2.2";
 
 /* ---------- Bluetooth (Nordic UART service, same as the app) ---------- */
 #define SVC_UUID "6e400001-b5a3-f393-e0a9-e50e24dcca9e"
@@ -114,7 +114,7 @@ void wheel(int en, int ch, int a, int b, int v){
 }
 void setMotors(int l, int r){
   l = constrain(l, -100, 100); r = constrain(r, -100, 100);
-  if (l != curL || r != curR){ curL = l; curR = r; teleDue = true; }
+  if (l != curL || r != curR){ curL = l; curR = r; teleDue = true; Serial.printf("Motors L %d  R %d\n", l, r); }
   int L = INVERT_LEFT ? -l : l, R = INVERT_RIGHT ? -r : r;
   if (SWAP_SIDES){ int t = L; L = R; R = t; }
   wheel(ENA, 0, IN1, IN2, L); wheel(ENB, 1, IN3, IN4, R);
@@ -194,13 +194,12 @@ void stopProgram(){
 bool seen(int g){ return g < 0 ? gesture > 0 : gesture == g; }       // -1 = any gesture, 0 = nothing
 void onGesture(int g){
   lastHeard = millis();
-  if (g < 0 || g > nG) g = 0;
+  if (g < 0 || g > nG){ if (g != 0) Serial.printf("Gesture #%d is not in the program (it has %d gestures): upload the program again\n", g, nG); g = 0; }
+  if (g != gesture) bleSend("GS," + String(g));            // tell the app what the robot got
   gesture = g;
   if (!running || g == lastGesture) { lastGesture = g; return; }
   lastGesture = g;
   Serial.printf("Gesture %d (%s)\n", g, g > 0 ? gest[g].name.c_str() : "nothing");
-  // a speed gesture always sets the speed, whatever blocks the program uses
-  if (g > 0 && gest[g].act == 9 && speedPct != gest[g].spd){ speedPct = constrain(gest[g].spd, 0, 100); teleDue = true; }
   for (int i = 0; i < nTh; i++)
     if ((thDef[i].type == 1 && (thDef[i].arg == g || thDef[i].arg == -1) && g > 0) || (thDef[i].type == 2 && g == 0)) startThread(i);   // events restart their script
 }
@@ -282,7 +281,10 @@ bool loadProgram(const String& text){
 void loadSaved(){
   File f = LittleFS.open("/prog.txt", "r"); if (!f){ Serial.println("No saved program yet"); return; }
   String t = f.readString(); f.close();
-  if (loadProgram(t)) Serial.printf("Saved program \"%s\" loaded (%d steps)\n", progName.c_str(), nIns);
+  if (loadProgram(t)){
+    Serial.printf("Saved program \"%s\" loaded (%d steps, %d gestures)\n", progName.c_str(), nIns, nG);
+    for (int i = 1; i <= nG; i++) Serial.printf("  gesture #%d %s -> %s\n", i, gest[i].name.c_str(), gest[i].act == 9 ? "speed" : "move");
+  }
   else Serial.println("Saved program could not be read");
 }
 /* I,fw,hasProgram,lcd,oled,steps,name   (lcd and oled are always 0: no display) */
@@ -343,15 +345,15 @@ void setup(){
 }
 
 void loop(){
-  uint32_t now = millis();
   char ch;
   while (xQueueReceive(rxQ, &ch, 0) == pdTRUE){
     if (ch == '\n'){ handleLine(rxLine); rxLine = ""; }
     else if (ch != '\r' && rxLine.length() < 300) rxLine += ch;
   }
+  uint32_t now = millis();                                    // read AFTER the commands (see note in the docs)
   if (bleOn != wasBleOn){ wasBleOn = bleOn; Serial.println(bleOn ? "App connected" : "App disconnected"); if (!bleOn){ uploading = false; upBuf = ""; } }
   // safety: app gone quiet or Bluetooth lost -> stop
-  if (running && (!bleOn || now - lastHeard > SIGNAL_TIMEOUT_MS)){ stopProgram(); Serial.println("Signal lost: program stopped"); }
+  if (running && (!bleOn || (int32_t)(now - lastHeard) > (int32_t)SIGNAL_TIMEOUT_MS)){ stopProgram(); Serial.println("Signal lost: program stopped"); }
   if (!running && jogUntil && (int32_t)(now - jogUntil) > 0){ jogUntil = 0; setMotors(0, 0); }
   if (running) for (int i = 0; i < nTh; i++) if (th[i].on) stepThread(i);
   statusLed(now);
