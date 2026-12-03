@@ -51,8 +51,8 @@
 
 /* ---------- SETTINGS YOU MAY WANT TO CHANGE ---------- */
 const char* DEVICE_NAME = "CognoGesture-Bot";   // the app looks for names starting with "CognoGesture"
-const int ENA = 25, IN1 = 26, IN2 = 27;         // left motor   (Welcome Robot wiring)
-const int ENB = 13, IN3 = 32, IN4 = 33;         // right motor
+const int ENA = 13, IN1 = 12, IN2 = 14;         // left motor   (Welcome Robot wiring)
+const int ENB = 27, IN3 = 26, IN4 = 25;         // right motor
 const int MIN_PWM = 90;                         // lowest PWM that still turns BO motors (0-255)
 const int LED_PIN = 2;
 const int SDA_PIN = 21, SCL_PIN = 22;
